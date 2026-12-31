@@ -16,6 +16,7 @@ import pika
 import threading
 from elasticsearch import Elasticsearch
 from celery import Celery
+from pymongo import MongoClient
 import requests
 
 
@@ -57,6 +58,7 @@ CHECK_CONFIG = {
     "rabbitmq": {"enabled": "ENABLE_RABBITMQ_CHECK", "requires": ["RABBITMQ_HOST"]},
     "elasticsearch": {"enabled": "ENABLE_ELASTICSEARCH_CHECK", "requires": ["ELASTICSEARCH_HOST"]},
     "celery": {"enabled": "ENABLE_CELERY_CHECK", "requires": ["CELERY_BROKER_URL"]},
+    "mongodb": {"enabled": "ENABLE_MONGODB_CHECK", "requires": ["MONGODB_URI"]},
 }
 """Configuration for optional health checks with their enabling flags and required settings."""
 
@@ -67,12 +69,14 @@ class HealthChecker:
         redis_client (redis.Redis): Reusable Redis client instance.
         es_client (Elasticsearch): Reusable Elasticsearch client instance.
         celery_app (Celery): Reusable Celery app instance.
+        mongo_client (MongoClient): Reusable MongoDB client instance.
     """
 
     def __init__(self):
         self.redis_client = None
         self.es_client = None
         self.celery_app = None
+        self.mongo_client = None
         self._requests_session = requests.Session()  # Reusable HTTP session for custom URLs
         retries = Retry(total=3, backoff_factor=0.3, status_forcelist=[500, 502, 503, 504])
         adapter = HTTPAdapter(max_retries=retries)
@@ -94,7 +98,7 @@ class HealthChecker:
     def _get_es_client(self) -> Elasticsearch:
         """Lazily initialize and return an Elasticsearch client."""
         if not self.es_client:
-            self.es_client = Elasticsearch([settings.ELASTICSEARCH_HOST], timeout=DEFAULT_TIMEOUT)
+            self.es_client = Elasticsearch(settings.ELASTICSEARCH_HOST, request_timeout=DEFAULT_TIMEOUT)
         return self.es_client
 
     def _get_celery_app(self) -> Celery:
@@ -102,6 +106,12 @@ class HealthChecker:
         if not self.celery_app:
             self.celery_app = Celery(broker=settings.CELERY_BROKER_URL)
         return self.celery_app
+
+    def _get_mongo_client(self) -> MongoClient:
+        """Lazily initialize and return a MongoDB client."""
+        if not self.mongo_client:
+            self.mongo_client = MongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=int(DEFAULT_TIMEOUT * 1000))
+        return self.mongo_client
 
     def run_check(self, check_func: Callable, *args, **kwargs) -> Dict:
         """Execute a health check function and measure its response time.
@@ -124,8 +134,9 @@ class HealthChecker:
                 health_check_counter.labels(service=service_name, status="healthy").inc()
             return {"status": STATUS_HEALTHY, "response_time_ms": response_time, **(result or {})}
         except Exception as e:
-            logger.error(f"Error in {check_func.__name__}: {e}")
-            return {"status": STATUS_UNHEALTHY, "message": str(e), "response_time_ms": 0}
+            message = str(e) or repr(e)
+            logger.error(f"Error in {check_func.__name__}: {message}")
+            return {"status": STATUS_UNHEALTHY, "message": message, "response_time_ms": 0}
 
     @lru_cache(maxsize=None)
     def _is_configured(self, check_name: str) -> bool:
@@ -162,7 +173,7 @@ class HealthChecker:
         if not self._is_configured("cache"):
             return {"status": "not_connected"}
         cache.set('health_check', 'ok', timeout=1)
-        return {} if cache.get('health_check') == 'ok' else {"message": "Cache read/write failed"}
+        return {} if cache.get('health_check') == 'ok' else {"status": STATUS_UNHEALTHY, "message": "Cache read/write failed"}
 
     def check_custom_urls(self) -> Dict:
         """Check the health of custom URLs in parallel."""
@@ -214,14 +225,21 @@ class HealthChecker:
         """Check Elasticsearch connectivity."""
         if not self._is_configured("elasticsearch"):
             return {"status": "not_connected"}
-        return {} if self._get_es_client().ping() else {"message": "Elasticsearch ping failed"}
+        return {} if self._get_es_client().ping() else {"status": STATUS_UNHEALTHY, "message": "Elasticsearch ping failed"}
 
     def check_celery(self) -> Dict:
         """Check Celery worker availability."""
         if not self._is_configured("celery"):
             return {"status": "not_connected"}
         result = self._get_celery_app().control.ping(timeout=DEFAULT_TIMEOUT)
-        return {} if result else {"message": "No workers responded"}
+        return {} if result else {"status": STATUS_UNHEALTHY, "message": "No workers responded"}
+
+    def check_mongodb(self) -> Dict:
+        """Check MongoDB connectivity."""
+        if not self._is_configured("mongodb"):
+            return {"status": "not_connected"}
+        self._get_mongo_client().admin.command('ping')
+        return {}
 
 checker = HealthChecker()
 
@@ -256,6 +274,7 @@ def health_view(request):
         "rabbitmq": checker.check_rabbitmq,
         "elasticsearch": checker.check_elasticsearch,
         "celery": checker.check_celery,
+        "mongodb": checker.check_mongodb,
     }
 
     results = {}

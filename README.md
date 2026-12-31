@@ -4,7 +4,7 @@ Django Health Metrics is a Django app that provides `/metrics` and `/health` end
 
 ## Features
 - `/metrics`: Exposes Prometheus metrics.
-- `/health`: Provides dynamic health checks for Redis, database, memory, CPU, threads, Elasticsearch, RabbitMQ, Celery, MongoDB, Django cache, and custom URLs.
+- `/health`: Provides dynamic health checks for Redis, database, memory, CPU, threads, Elasticsearch, RabbitMQ, Celery, MongoDB, Django cache, and custom URLs. Each check is `"not_connected"` until its `ENABLE_*_CHECK` setting is turned on.
 
 ## Installation
 1. Install the package via pip:
@@ -12,7 +12,7 @@ Django Health Metrics is a Django app that provides `/metrics` and `/health` end
    pip install django-health-metrics
    ```
 
-2. Add `health` to your `INSTALLED_APPS` in `settings.py`:
+2. Add `django_health_metrics` to your `INSTALLED_APPS` in `settings.py`:
    ```python
    INSTALLED_APPS = [
        # ...existing apps...
@@ -39,7 +39,6 @@ Django Health Metrics is a Django app that provides `/metrics` and `/health` end
    ENABLE_RABBITMQ_CHECK = True
    ENABLE_CELERY_CHECK = True
    ENABLE_MONGODB_CHECK = True
-   ENABLE_DJANGO_CACHE_CHECK = True
 
    REDIS_HOST = 'localhost'
    REDIS_PORT = 6379
@@ -82,7 +81,6 @@ Once installed and configured, you can use the following endpoints:
       "rabbitmq": {"status": "healthy", "response_time_ms": 25},
       "celery": {"status": "healthy", "response_time_ms": 30},
       "mongodb": {"status": "healthy", "response_time_ms": 35},
-      "django_cache": {"status": "healthy", "response_time_ms": 10},
       "custom_urls": {
           "http://example-microservice-1.local/health": {"status": "healthy", "response_time_ms": 50},
           "http://example-microservice-2.local/health": {"status": "unhealthy", "message": "Timeout"}
@@ -108,7 +106,7 @@ Once installed and configured, you can use the following endpoints:
 5. Submit a pull request.
 
 ## Development Setup
-1. Clone the repo: `git clone https://github.com/leodahal4/django-health-metrics.git`
+1. Clone the repo: `git clone https://github.com/leodahal4/django-monitoring-tool.git`
 2. Install dependencies: `pip install -r requirements.txt`
 3. Run the example project: `cd example && python manage.py runserver`
 
