@@ -44,9 +44,10 @@ Django Health Metrics is a Django app that provides `/metrics` and `/health` end
    REDIS_PORT = 6379
    REDIS_DB = 0
 
-   ELASTICSEARCH_HOST = 'http://localhost:9200'
+   ELASTICSEARCH_HOST = 'http://localhost:9200'  # targets Elasticsearch 7.x/8.x servers (pinned elasticsearch-py client)
 
    RABBITMQ_HOST = 'localhost'
+   RABBITMQ_PORT = 5672  # optional, defaults to 5672
 
    CELERY_BROKER_URL = 'redis://localhost:6379/0'
 
@@ -109,6 +110,8 @@ Once installed and configured, you can use the following endpoints:
 1. Clone the repo: `git clone https://github.com/leodahal4/django-monitoring-tool.git`
 2. Install dependencies: `pip install -r requirements.txt`
 3. Run the example project: `cd example && python manage.py runserver`
+
+The unit test suite (`pytest`) mocks every external client, so it needs nothing running. To exercise the checks against real services, `docker-compose.yml` spins up Redis, RabbitMQ, Elasticsearch, and MongoDB on non-default ports (`docker compose up -d`) for manual/local verification.
 
 
 ## License

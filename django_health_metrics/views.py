@@ -214,7 +214,11 @@ class HealthChecker:
         if not self._is_configured("rabbitmq"):
             return {"status": "not_connected"}
         connection = pika.BlockingConnection(
-            pika.ConnectionParameters(host=settings.RABBITMQ_HOST, socket_timeout=DEFAULT_TIMEOUT)
+            pika.ConnectionParameters(
+                host=settings.RABBITMQ_HOST,
+                port=getattr(settings, 'RABBITMQ_PORT', 5672),
+                socket_timeout=DEFAULT_TIMEOUT
+            )
         )
         connection.close()
         return {}
