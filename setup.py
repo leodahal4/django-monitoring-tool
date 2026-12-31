@@ -8,7 +8,7 @@ setup(
     long_description_content_type='text/markdown',
     author='Mou Sam Dahal',
     author_email='mousam.dahal4@gmail.com',
-    url='https://github.com/leodahal4/django-health-metrics',
+    url='https://github.com/leodahal4/django-monitoring-tool',
     packages=find_packages(exclude=['example', 'example.*']),
     include_package_data=True,
     install_requires=[
