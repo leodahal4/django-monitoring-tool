@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name='django_health_metrics',
-    version='1.0.1',
+    version='1.0.2',
     description='A Django app providing /metrics and /health endpoints for monitoring and health checks.',
     long_description=open('README.md').read(),
     long_description_content_type='text/markdown',

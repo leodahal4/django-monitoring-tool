@@ -10,3 +10,5 @@ DATABASES = {
         'NAME': ':memory:',
     }
 }
+ROOT_URLCONF = 'django_health_metrics.urls'
+USE_TZ = True

@@ -1,5 +1,4 @@
 from prometheus_client import generate_latest, REGISTRY, Counter, Histogram
-from functools import lru_cache
 from django.http import HttpResponse, JsonResponse
 from requests.adapters import HTTPAdapter
 from requests.packages.urllib3.util.retry import Retry
@@ -138,7 +137,6 @@ class HealthChecker:
             logger.error(f"Error in {check_func.__name__}: {message}")
             return {"status": STATUS_UNHEALTHY, "message": message, "response_time_ms": 0}
 
-    @lru_cache(maxsize=None)
     def _is_configured(self, check_name: str) -> bool:
         """Check if a service is configured and enabled.
 
