@@ -1,8 +1,13 @@
-from unittest.mock import patch
+import importlib
+import time
+from unittest.mock import Mock, patch
 
 from django.test import TestCase, Client, override_settings
 from django.urls import reverse
 
+from prometheus_client import REGISTRY
+
+from django_health_metrics import views
 from django_health_metrics.views import HealthChecker, checker
 
 
@@ -88,3 +93,43 @@ class HealthCheckerRegressionTests(TestCase):
         with self.settings(ENABLE_REDIS_CHECK=True, REDIS_HOST='h', REDIS_PORT=1, REDIS_DB=0):
             self.assertTrue(checker._is_configured('redis'))
         self.assertFalse(checker._is_configured('redis'))
+
+    @override_settings(CUSTOM_URLS_TO_CHECK=['http://up', 'http://error', 'http://down'])
+    def test_custom_urls_unhealthy_when_any_url_fails(self):
+        def get(url, timeout):
+            if url == 'http://down':
+                raise Exception('connection refused')
+            return Mock(status_code=200 if url == 'http://up' else 404)
+
+        with patch.object(checker._requests_session, 'get', side_effect=get):
+            result = self.client.get(reverse('health')).json()['custom_urls']
+        self.assertEqual(result['status'], 'unhealthy')
+        self.assertEqual(result['urls'], {
+            'http://up': {'status': 'healthy'},
+            'http://error': {'status': 'unhealthy', 'message': 'HTTP 404'},
+            'http://down': {'status': 'unhealthy', 'message': 'connection refused'},
+        })
+
+    @override_settings(CUSTOM_URLS_TO_CHECK=['http://up'])
+    def test_custom_urls_healthy_when_all_succeed(self):
+        with patch.object(self.checker._requests_session, 'get', return_value=Mock(status_code=200)):
+            result = self.checker.check_custom_urls()
+        self.assertEqual(result, {'status': 'healthy', 'urls': {'http://up': {'status': 'healthy'}}})
+
+    def test_histogram_setting_loads_and_records_seconds(self):
+        """Enabling the histogram used to crash on import with a duplicate metric name."""
+        def check_slow():
+            time.sleep(0.02)
+
+        try:
+            with self.settings(PROMETHEUS_HISOGRAM_ENABLED=True):
+                importlib.reload(views)
+                result = views.checker.run_check(check_slow)
+            self.assertEqual(result['status'], 'healthy')
+            total = REGISTRY.get_sample_value('health_check_latency_seconds_sum', {'service': 'slow'})
+            self.assertGreaterEqual(total, 0.02)
+            self.assertLess(total, 2)
+        finally:
+            if hasattr(views, 'health_check_latency'):
+                REGISTRY.unregister(views.health_check_latency)
+            importlib.reload(views)

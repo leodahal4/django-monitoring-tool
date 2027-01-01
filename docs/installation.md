@@ -14,20 +14,7 @@ You can install `django-health-metrics` via pip:
 pip install django-health-metrics
 ```
 
-### Optional Dependencies
-The package supports various health checks (e.g., Redis, MongoDB). Install additional dependencies as needed:
-
-- Redis: `pip install django-health-metrics[redis]`
-- Elasticsearch: `pip install django-health-metrics[elasticsearch]`
-- RabbitMQ: `pip install django-health-metrics[rabbitmq]`
-- Celery: `pip install django-health-metrics[celery]`
-- MongoDB: `pip install django-health-metrics[mongodb]`
-- Custom URL checks: `pip install django-health-metrics[requests]`
-
-For all features: 
-```bash
-pip install django-health-metrics[redis,elasticsearch,rabbitmq,celery,mongodb,requests]
-```
+This also installs the client libraries for every supported check; there are no optional extras.
 
 ## Add to Django Project
 1. **Add to INSTALLED_APPS**  
@@ -64,7 +51,6 @@ ENABLE_ELASTICSEARCH_CHECK = False
 ENABLE_RABBITMQ_CHECK = False
 ENABLE_CELERY_CHECK = False
 ENABLE_MONGODB_CHECK = False
-ENABLE_DJANGO_CACHE_CHECK = False
 
 # Service-specific settings
 REDIS_HOST = 'localhost'

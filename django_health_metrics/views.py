@@ -1,4 +1,4 @@
-from prometheus_client import generate_latest, REGISTRY, Counter, Histogram
+from prometheus_client import generate_latest, REGISTRY, Histogram
 from django.http import HttpResponse, JsonResponse
 from requests.adapters import HTTPAdapter
 from requests.packages.urllib3.util.retry import Retry
@@ -41,11 +41,6 @@ if PROMETHEUS_HISOGRAM_ENABLED:
         'Health check latency in seconds',
         ['service'],
         buckets=[0.01, 0.05, 0.1, 0.5, 1, 5, 10, 30]
-    )
-    health_check_counter = Counter(
-        'health_check_latency_seconds',
-        'Health check latency in seconds',
-        ['service']
     )
 """Prometheus histogram metric for health check latency."""
 
@@ -129,8 +124,7 @@ class HealthChecker:
             result = check_func(*args, **kwargs)
             response_time = (time.perf_counter() - start) * 1000
             if PROMETHEUS_HISOGRAM_ENABLED:
-                health_check_latency.labels(service=service_name).observe(response_time)
-                health_check_counter.labels(service=service_name, status="healthy").inc()
+                health_check_latency.labels(service=service_name).observe(response_time / 1000)
             return {"status": STATUS_HEALTHY, "response_time_ms": response_time, **(result or {})}
         except Exception as e:
             message = str(e) or repr(e)
@@ -189,12 +183,13 @@ class HealthChecker:
                 url = future_to_url[future]
                 try:
                     response = future.result()
-                    results[url] = {} if response.status_code == 200 else {
-                        "message": f"HTTP {response.status_code}"
+                    results[url] = {"status": STATUS_HEALTHY} if response.status_code == 200 else {
+                        "status": STATUS_UNHEALTHY, "message": f"HTTP {response.status_code}"
                     }
                 except Exception as e:
-                    results[url] = {"message": str(e)}
-        return {"urls": results}
+                    results[url] = {"status": STATUS_UNHEALTHY, "message": str(e)}
+        all_healthy = all(r["status"] == STATUS_HEALTHY for r in results.values())
+        return {"status": STATUS_HEALTHY if all_healthy else STATUS_UNHEALTHY, "urls": results}
 
     def check_memory(self) -> Dict:
         """Check system memory usage."""

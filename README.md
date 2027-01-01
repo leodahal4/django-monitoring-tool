@@ -83,8 +83,12 @@ Once installed and configured, you can use the following endpoints:
       "celery": {"status": "healthy", "response_time_ms": 30},
       "mongodb": {"status": "healthy", "response_time_ms": 35},
       "custom_urls": {
-          "http://example-microservice-1.local/health": {"status": "healthy", "response_time_ms": 50},
-          "http://example-microservice-2.local/health": {"status": "unhealthy", "message": "Timeout"}
+          "status": "unhealthy",
+          "response_time_ms": 50,
+          "urls": {
+              "http://example-microservice-1.local/health": {"status": "healthy"},
+              "http://example-microservice-2.local/health": {"status": "unhealthy", "message": "Timeout"}
+          }
       },
       "memory": {"total": 16777216, "available": 8388608, "percent": 50},
       "cpu": {"cpu_percent": 20},
@@ -92,12 +96,16 @@ Once installed and configured, you can use the following endpoints:
   }
   ```
 
+  The endpoint always returns HTTP 200; read the `status` fields to detect failures. A plain Kubernetes `httpGet` probe will not notice an unhealthy dependency.
+
+  Both endpoints are unauthenticated, and error messages can include internal hosts and ports. Do not expose them publicly.
+
 - **Metrics Endpoint**: Access the `/metrics` endpoint to expose Prometheus metrics for monitoring. Example:
   ```bash
   curl http://127.0.0.1:8000/health-metrics/metrics/
   ```
 
-  This will return Prometheus-compatible metrics for integration with monitoring tools.
+  This will return Prometheus-compatible metrics for integration with monitoring tools. Set `PROMETHEUS_HISOGRAM_ENABLED = True` (note the spelling) to also record `health_check_latency_seconds` each time `/health` runs.
 
 ## Contributing
 1. Fork the repository.

@@ -18,7 +18,7 @@ The app provides two main endpoints under the configured URL prefix (e.g., `/mon
       "threads": {"total_threads": 10}
   }
   ```
-- **Details**: Only enabled checks (via settings like `ENABLE_REDIS_CHECK`) appear in the response.
+- **Details**: Checks that are not enabled (via settings like `ENABLE_REDIS_CHECK`) appear as `"not_connected"`.
 
 ### 2. Metrics Endpoint (`/monitoring/metrics/`)
 - **Purpose**: Exposes Prometheus-compatible metrics for monitoring.
